@@ -1,25 +1,109 @@
 {% extends "base.html" %}
 
 {% block content %}
-<!-- 避難所マップ -->
-<h2>避難所マップ</h2>
-<div id="shelterMap" style="height: 300px;"></div>
+<style>
+    .home-intro { margin: 0 0 22px; }
+    .home-intro h2 { margin: 0 0 5px; font-size: 1.8rem; color: var(--blue-900); }
+    .home-intro p { margin: 0; color: var(--muted); }
+    .status-panel { padding: 20px 22px; border-left: 5px solid #22a06b; }
+    .status-row { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    .status-label { margin: 0; font-weight: 700; }
+    .status-value { color: #16764e; font-weight: 700; }
+    .status-note { margin: 3px 0 0; color: var(--muted); font-size: .88rem; }
+    .quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0 26px; }
+    .action { display: flex; flex-direction: column; gap: 3px; padding: 16px; color: var(--blue-900); text-decoration: none; }
+    .action:hover { border-color: var(--blue-500); transform: translateY(-2px); }
+    .action-icon { font-size: 1.5rem; }
+    .action-title { font-weight: 700; }
+    .action-detail { color: var(--muted); font-size: .8rem; }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(300px, .9fr); gap: 18px; }
+    .section-panel { padding: 20px; }
+    .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 14px; }
+    .section-heading h2 { margin: 0; font-size: 1.2rem; }
+    .section-heading a { font-size: .85rem; }
+    .notice-list { margin: 0; padding: 0; list-style: none; }
+    .notice-list li { border-top: 1px solid var(--line); padding: 13px 0; }
+    .notice-list li:first-child { border-top: 0; padding-top: 0; }
+    .notice-tag { display: inline-block; padding: 1px 7px; margin-right: 7px; border-radius: 3px; background: #fff0d6; color: #8b5000; font-size: .76rem; font-weight: 700; }
+    .notice-shelter { display: block; margin-top: 4px; color: var(--muted); font-size: .84rem; }
+    .empty-state { margin: 0; color: #16764e; }
+    #shelterMap { height: 300px; border-radius: 5px; overflow: hidden; }
+    .map-caption { margin: 10px 0 0; color: var(--muted); font-size: .84rem; }
+    .emergency-panel { margin-top: 18px; padding: 16px 20px; background: #fff7ed; border-color: #f3d6ad; }
+    .emergency-panel h2 { margin: 0 0 4px; font-size: 1rem; color: #8b5000; }
+    .emergency-panel p { margin: 0; font-size: .88rem; }
+    .emergency-numbers { display: flex; gap: 18px; margin-top: 8px; font-weight: 700; }
+    @media (max-width: 720px) {
+        main { width: min(100% - 22px, 560px); padding-top: 20px; }
+        .quick-actions { grid-template-columns: repeat(2, 1fr); }
+        .content-grid { grid-template-columns: 1fr; }
+        .status-row { align-items: flex-start; flex-direction: column; gap: 2px; }
+    }
+</style>
 
-<!-- 気象警報・注意報 -->
-<h2>青森市 気象警報・注意報</h2>
-<p>10分おきに自動更新されます。</p>
-<div id="weatherContent">
-  <p>読み込み中...</p>
+<section class="home-intro">
+    <h2>青森市の防災情報</h2>
+    <p>いざという時に、必要な情報をすぐ確認できます。</p>
+</section>
+
+<section class="panel status-panel" aria-label="現在の状況">
+    <div class="status-row">
+        {% if resident_notices %}
+            <p class="status-label">住民向けのお知らせがあります（{{ resident_notices|length }}件）</p>
+            <span class="status-value" style="color: #b45309;">● 内容を確認してください</span>
+        {% else %}
+            <p class="status-label">現在、住民向けの緊急指示はありません</p>
+            <span class="status-value">● 安全情報を確認済み</span>
+        {% endif %}
+    </div>
+    <p class="status-note">気象警報・注意報は下の最新情報をご確認ください。</p>
+</section>
+
+<section class="quick-actions" aria-label="主要メニュー">
+    <a class="panel action" href="/shelter_search"><span class="action-icon">⌖</span><span class="action-title">避難所を探す</span><span class="action-detail">近くの避難先を確認</span></a>
+    <a class="panel action" href="#weather"><span class="action-icon">☁</span><span class="action-title">気象情報</span><span class="action-detail">警報・注意報を見る</span></a>
+    <a class="panel action" href="#map"><span class="action-icon">▣</span><span class="action-title">避難所マップ</span><span class="action-detail">場所を地図で確認</span></a>
+    <a class="panel action" href="#emergency"><span class="action-icon">☎</span><span class="action-title">緊急連絡先</span><span class="action-detail">電話番号を確認</span></a>
+</section>
+
+<div class="content-grid">
+    <section class="panel section-panel" id="weather">
+        <div class="section-heading"><h2>青森市 気象警報・注意報</h2><span class="action-detail">10分ごとに更新</span></div>
+        <div id="weatherContent"><p>読み込み中...</p></div>
+    </section>
+
+    <section class="panel section-panel">
+        <div class="section-heading"><h2>住民向けのお知らせ</h2><a href="/board">一覧を見る</a></div>
+        {% if resident_notices %}
+            <ul class="notice-list">
+                {% for notice in resident_notices[:3] %}
+                    <li><span class="notice-tag">要確認</span>{{ notice.content }}{% if notice.shelter %}<span class="notice-shelter">避難先: {{ notice.shelter }}</span>{% endif %}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="empty-state">現在、住民向けのお知らせはありません。</p>
+        {% endif %}
+    </section>
 </div>
 
-<!-- Leaflet の読み込み -->
+<section class="panel section-panel" id="map" style="margin-top: 18px;">
+    <div class="section-heading"><h2>避難所マップ</h2><a href="/shelter_search">避難所を検索</a></div>
+    <div id="shelterMap"></div>
+    <p class="map-caption">登録避難所 {{ shelter_count }}件。開設状況は現地の案内や自治体からの情報もあわせてご確認ください。</p>
+</section>
+
+<section class="panel emergency-panel" id="emergency">
+    <h2>命の危険を感じたら、ためらわず通報</h2>
+    <p>緊急時は安全な場所へ移動し、状況を簡潔に伝えてください。</p>
+    <div class="emergency-numbers"><span>消防・救急 119</span><span>警察 110</span></div>
+</section>
+
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    // 地図の初期化（藤沢市周辺を中心に設定）
-    const map = L.map('shelterMap').setView([35.3390, 139.4903], 12);
+    const map = L.map('shelterMap').setView([40.8222, 140.7474], 12);
 
     // OpenStreetMapタイルを追加
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

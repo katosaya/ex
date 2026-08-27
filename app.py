@@ -236,8 +236,15 @@ def get_weather_warnings():
 # トップページ：templates/index.html を返す（住民向け指示も表示する）
 @app.route('/')
 def index():
-    resident_notices = [i for i in instructions if i.get('target') == '住民']
-    return render_template('index.html', resident_notices=resident_notices)
+    resident_notices = [
+        i for i in instructions
+        if i.get('target') == '住民' and i.get('status') != '解除'
+    ]
+    return render_template(
+        'index.html',
+        resident_notices=resident_notices,
+        shelter_count=len(shelters),
+    )
 
 # ログインページ
 @app.route('/login', methods=['GET', 'POST'])
